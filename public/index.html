@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Drop-out Prediction & Counseling System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { box-sizing: border-box; font-family: 'Inter', sans-serif; background: #000000; color: #ffffff; }
+        .orbitron { font-family: 'Orbitron', monospace; }
+        .glow-green { box-shadow: 0 0 20px rgba(34, 197, 94, 0.3); }
+        .glow-green-strong { box-shadow: 0 0 30px rgba(34, 197, 94, 0.6); }
+        .neon-border { border: 1px solid #22c55e; box-shadow: 0 0 10px rgba(34, 197, 94, 0.3); }
+        .gradient-bg { background: linear-gradient(135deg, #000000 0%, #0f0f0f 50%, #000000 100%); }
+        .card-hover { transition: all 0.3s ease; }
+        .card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(34, 197, 94, 0.2); }
+        .risk-low { color: #22c55e; }
+        .risk-moderate { color: #eab308; }
+        .risk-high { color: #ef4444; }
+        .bg-risk-low { background-color: rgba(34, 197, 94, 0.1); }
+        .bg-risk-moderate { background-color: rgba(234, 179, 8, 0.1); }
+        .bg-risk-high { background-color: rgba(239, 68, 68, 0.1); }
+        .sidebar-item { transition: all 0.3s ease; }
+        .sidebar-item:hover { background: rgba(34, 197, 94, 0.1); border-left: 3px solid #22c55e; }
+        .sidebar-item.active { background: rgba(34, 197, 94, 0.2); border-left: 3px solid #22c55e; }
+        .loading-skeleton { background: linear-gradient(90deg, #1f1f1f 25%, #2f2f2f 50%, #1f1f1f 75%); background-size: 200% 100%; animation: loading 1.5s infinite; }
+        @keyframes loading { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+        .pulse-green { animation: pulse-green 2s infinite; }
+        @keyframes pulse-green { 0%, 100% { box-shadow: 0 0 5px rgba(34, 197, 94, 0.3); } 50% { box-shadow: 0 0 20px rgba(34, 197, 94, 0.6); } }
+    </style>
+    <script>
+      window.addEventListener('DOMContentLoaded', async () => {
+        try {
+          const res = await fetch('/api/health');
+          const data = await res.json();
+          const badge = document.getElementById('healthBadge');
+          if (data.status === 'ok') {
+            badge.textContent = data.supabaseConfigured ? 'API: OK • DB: OK' : 'API: OK • DB: Not Configured';
+            badge.className = data.supabaseConfigured ? 'text-xs text-green-400' : 'text-xs text-yellow-400';
+          } else {
+            badge.textContent = 'API: Down';
+            badge.className = 'text-xs text-red-400';
+          }
+        } catch (_e) {
+          const badge = document.getElementById('healthBadge');
+          badge.textContent = 'API: Unreachable';
+          badge.className = 'text-xs text-red-400';
+        }
+      });
+    </script>
+  </head>
+<body class="gradient-bg min-h-screen">
+    <div id="loginPage" class="min-h-screen flex items-center justify-center p-4">
+        <div class="w-full max-w-md">
+            <div class="text-center mb-8">
+                <h1 class="orbitron text-4xl font-bold text-green-400 mb-2 glow-green-strong">AI PREDICT</h1>
+                <p class="text-gray-400">Drop-out Prediction & Counseling System</p>
+                <p id="healthBadge" class="text-xs text-gray-400 mt-1">Checking API…</p>
+            </div>
+            <div class="bg-gray-900 p-8 rounded-lg neon-border">
+                <h2 class="text-2xl font-semibold text-center mb-6 text-green-400">Login</h2>
+                <form id="loginForm" class="space-y-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">User Type</label>
+                        <select id="userType" class="w-full bg-black border border-green-500 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-green-400 glow-green">
+                            <option value="admin">Admin</option>
+                            <option value="mentor">Mentor</option>
+                            <option value="student">Student</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">Email</label>
+                        <input id="email" type="email" required class="w-full bg-black border border-green-500 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-green-400 glow-green" placeholder="Enter your email">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">Password</label>
+                        <input id="password" type="password" required class="w-full bg-black border border-green-500 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-green-400 glow-green" placeholder="Enter your password">
+                    </div>
+                    <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-black font-semibold py-3 rounded-lg transition-all duration-300 glow-green-strong">LOGIN</button>
+                </form>
+                <div class="text-center mt-6">
+                    <a href="#" class="text-green-400 hover:text-green-300 text-sm">Forgot Password?</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="dashboard" class="hidden min-h-screen flex">
+        <div class="w-64 bg-gray-900 border-r border-green-500 flex flex-col">
+            <div class="p-6 border-b border-green-500">
+                <h1 class="orbitron text-xl font-bold text-green-400 glow-green">AI PREDICT</h1>
+                <p class="text-xs text-gray-400 mt-1">Counseling System</p>
+            </div>
+            <nav class="flex-1 p-4">
+                <div class="space-y-2">
+                    <div class="sidebar-item active px-4 py-3 rounded-lg cursor-pointer" onclick="showPage('overview', event)"><span class="text-green-400">📊 Overview</span></div>
+                    <div class="sidebar-item px-4 py-3 rounded-lg cursor-pointer" onclick="showPage('students', event)"><span class="text-gray-300">👥 Students</span></div>
+                    <div class="sidebar-item px-4 py-3 rounded-lg cursor-pointer" onclick="showPage('attendance', event)"><span class="text-gray-300">📅 Attendance</span></div>
+                    <div class="sidebar-item px-4 py-3 rounded-lg cursor-pointer" onclick="showPage('assessments', event)"><span class="text-gray-300">📝 Assignments</span></div>
+                    <div class="sidebar-item px-4 py-3 rounded-lg cursor-pointer" onclick="showPage('fees', event)"><span class="text-gray-300">💰 Fee Status</span></div>
+                    <div class="sidebar-item px-4 py-3 rounded-lg cursor-pointer" onclick="showPage('notifications', event)"><span class="text-gray-300">🔔 Notifications</span></div>
+                    <div class="sidebar-item px-4 py-3 rounded-lg cursor-pointer" onclick="showPage('reports', event)"><span class="text-gray-300">📈 Reports</span></div>
+                    <div class="sidebar-item px-4 py-3 rounded-lg cursor-pointer" onclick="showPage('settings', event)"><span class="text-gray-300">⚙️ Settings</span></div>
+                    <div class="sidebar-item px-4 py-3 rounded-lg cursor-pointer" onclick="showPage('chatbot', event)"><span class="text-gray-300">💬 Chatbot</span></div>
+                </div>
+            </nav>
+        </div>
+        <div class="flex-1 flex flex-col">
+            <div class="bg-gray-900 border-b border-green-500 p-4 flex items-center justify-between">
+                <div class="flex items-center space-x-4"><h2 id="pageTitle" class="text-xl font-semibold text-green-400">Overview Dashboard</h2></div>
+                <div class="flex items-center space-x-4">
+                    <div class="relative"><input type="text" placeholder="Search students..." class="bg-black border border-green-500 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-green-400 w-64"></div>
+                    <div class="relative"><button class="p-2 text-green-400 hover:text-green-300 pulse-green rounded-lg">🔔</button><span class="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">3</span></div>
+                    <div class="w-8 h-8 bg-green-600 rounded-full flex items-center justify-center text-black font-semibold cursor-pointer">A</div>
+                </div>
+            </div>
+            <div class="flex-1 p-6 overflow-auto">
+                <!-- Overview Page -->
+                <div id="overviewPage" class="space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                        <div class="bg-gray-900 p-6 rounded-lg neon-border card-hover"><div class="flex items-center justify-between"><div><p class="text-gray-400 text-sm">Total Students</p><p class="text-2xl font-bold text-green-400">1,247</p></div><div class="text-3xl">👥</div></div></div>
+                        <div class="bg-gray-900 p-6 rounded-lg neon-border card-hover"><div class="flex items-center justify-between"><div><p class="text-gray-400 text-sm">At-Risk Students</p><p class="text-2xl font-bold text-red-400">89</p></div><div class="text-3xl">⚠️</div></div></div>
+                        <div class="bg-gray-900 p-6 rounded-lg neon-border card-hover"><div class="flex items-center justify-between"><div><p class="text-gray-400 text-sm">Recovered Students</p><p class="text-2xl font-bold text-green-400">156</p></div><div class="text-3xl">✅</div></div></div>
+                        <div class="bg-gray-900 p-6 rounded-lg neon-border card-hover"><div class="flex items-center justify-between"><div><p class="text-gray-400 text-sm">Success Rate</p><p class="text-2xl font-bold text-green-400">92.8%</p></div><div class="text-3xl">📈</div></div></div>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-gray-900 p-6 rounded-lg neon-border"><h3 class="text-lg font-semibold text-green-400 mb-4">Risk Level Distribution</h3><canvas id="riskChart" width="400" height="200"></canvas></div>
+                        <div class="bg-gray-900 p-6 rounded-lg neon-border"><h3 class="text-lg font-semibold text-green-400 mb-4">Monthly Trends</h3><canvas id="trendChart" width="400" height="200"></canvas></div>
+                    </div>
+                    <div class="bg-gray-900 p-6 rounded-lg neon-border"><h3 class="text-lg font-semibold text-green-400 mb-4">Recent Alerts</h3>
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between p-3 bg-red-900 bg-opacity-20 rounded-lg border border-red-500"><div class="flex items-center space-x-3"><span class="text-red-400">🚨</span><div><p class="text-white font-medium">Rahul Sharma - High Risk</p><p class="text-gray-400 text-sm">Attendance: 45% | Test Avg: 32%</p></div></div><button class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded text-black font-medium">Contact</button></div>
+                            <div class="flex items-center justify-between p-3 bg-yellow-900 bg-opacity-20 rounded-lg border border-yellow-500"><div class="flex items-center space-x-3"><span class="text-yellow-400">⚠️</span><div><p class="text-white font-medium">Priya Patel - Moderate Risk</p><p class="text-gray-400 text-sm">Fee Payment Overdue | Attendance: 68%</p></div></div><button class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded text-black font-medium">Contact</button></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Students Page -->
+                <div id="studentsPage" class="hidden space-y-6">
+                    <div class="flex items-center justify-between"><h2 class="text-2xl font-bold text-green-400">Students Management</h2><button class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded text-black font-medium">Add Student</button></div>
+                    <div class="bg-gray-900 p-4 rounded-lg neon-border"><div class="grid grid-cols-1 md:grid-cols-4 gap-4"><input type="text" placeholder="Search by name..." class="bg-black border border-green-500 rounded px-3 py-2 text-white"><select class="bg-black border border-green-500 rounded px-3 py-2 text-white"><option>All Classes</option><option>Class 10A</option><option>Class 10B</option><option>Class 11A</option></select><select class="bg-black border border-green-500 rounded px-3 py-2 text-white"><option>All Risk Levels</option><option>Low Risk</option><option>Moderate Risk</option><option>High Risk</option></select><button class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded text-black font-medium">Filter</button></div></div>
+                    <div class="bg-gray-900 rounded-lg neon-border overflow-hidden">
+                        <table class="w-full"><thead class="bg-black"><tr><th class="text-left p-4 text-green-400">Name</th><th class="text-left p-4 text-green-400">Class</th><th class="text-left p-4 text-green-400">Attendance %</th><th class="text-left p-4 text-green-400">Test Avg</th><th class="text-left p-4 text-green-400">Fee Status</th><th class="text-left p-4 text-green-400">Risk Level</th><th class="text-left p-4 text-green-400">Actions</th></tr></thead>
+                            <tbody>
+                                <tr class="border-t border-gray-700 hover:bg-gray-800"><td class="p-4"><div class="flex items-center space-x-3"><div class="w-8 h-8 bg-green-600 rounded-full flex items-center justify-center text-black font-semibold">R</div><span class="text-white">Rahul Sharma</span></div></td><td class="p-4 text-gray-300">10A</td><td class="p-4 text-red-400">45%</td><td class="p-4 text-red-400">32%</td><td class="p-4"><span class="bg-red-900 text-red-400 px-2 py-1 rounded text-sm">Overdue</span></td><td class="p-4"><span class="bg-risk-high risk-high px-2 py-1 rounded text-sm">High Risk</span></td><td class="p-4"><button onclick="showStudentProfile('Rahul Sharma')" class="bg-green-600 hover:bg-green-700 px-3 py-1 rounded text-black text-sm">View</button></td></tr>
+                                <tr class="border-t border-gray-700 hover:bg-gray-800"><td class="p-4"><div class="flex items-center space-x-3"><div class="w-8 h-8 bg-green-600 rounded-full flex items-center justify-center text-black font-semibold">P</div><span class="text-white">Priya Patel</span></div></td><td class="p-4 text-gray-300">10B</td><td class="p-4 text-yellow-400">68%</td><td class="p-4 text-yellow-400">72%</td><td class="p-4"><span class="bg-yellow-900 text-yellow-400 px-2 py-1 rounded text-sm">Pending</span></td><td class="p-4"><span class="bg-risk-moderate risk-moderate px-2 py-1 rounded text-sm">Moderate</span></td><td class="p-4"><button onclick="showStudentProfile('Priya Patel')" class="bg-green-600 hover:bg-green-700 px-3 py-1 rounded text-black text-sm">View</button></td></tr>
+                                <tr class="border-t border-gray-700 hover:bg-gray-800"><td class="p-4"><div class="flex items-center space-x-3"><div class="w-8 h-8 bg-green-600 rounded-full flex items-center justify-center text-black font-semibold">A</div><span class="text-white">Aman Singh</span></div></td><td class="p-4 text-gray-300">11A</td><td class="p-4 text-green-400">89%</td><td class="p-4 text-green-400">85%</td><td class="p-4"><span class="bg-green-900 text-green-400 px-2 py-1 rounded text-sm">Paid</span></td><td class="p-4"><span class="bg-risk-low risk-low px-2 py-1 rounded text-sm">Low Risk</span></td><td class="p-4"><button onclick="showStudentProfile('Aman Singh')" class="bg-green-600 hover:bg-green-700 px-3 py-1 rounded text-black text-sm">View</button></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Student Profile Modal -->
+                <div id="studentProfileModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                    <div class="bg-gray-900 p-6 rounded-lg neon-border w-full max-w-4xl max-h-[90vh] overflow-auto">
+                        <div class="flex items-center justify-between mb-6"><h2 class="text-2xl font-bold text-green-400">Student Profile</h2><button onclick="closeStudentProfile()" class="text-gray-400 hover:text-white text-2xl">&times;</button></div>
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                            <div class="bg-black p-4 rounded-lg border border-green-500">
+                                <div class="text-center mb-4"><div class="w-20 h-20 bg-green-600 rounded-full flex items-center justify-center text-black font-bold text-2xl mx-auto mb-2">J</div><h3 id="profileName" class="text-xl font-semibold text-white">John Smith</h3><p class="text-gray-400">Class 10A | Roll No: 15</p></div>
+                                <div class="space-y-3">
+                                    <div class="flex justify-between"><span class="text-gray-400">Risk Level:</span><span id="profileRisk" class="bg-risk-high risk-high px-2 py-1 rounded text-sm">High Risk</span></div>
+                                    <div class="flex justify-between"><span class="text-gray-400">Attendance:</span><span id="profileAttendance" class="text-red-400">45%</span></div>
+                                    <div class="flex justify-between"><span class="text-gray-400">Test Average:</span><span id="profileTestAvg" class="text-red-400">32%</span></div>
+                                    <div class="flex justify-between"><span class="text-gray-400">Fee Status:</span><span id="profileFeeStatus" class="text-red-400">Overdue</span></div>
+                                </div>
+                                <button class="w-full mt-4 bg-green-600 hover:bg-green-700 px-4 py-2 rounded text-black font-medium">Send Alert</button>
+                            </div>
+                            <div class="lg:col-span-2 space-y-4">
+                                <div class="bg-black p-4 rounded-lg border border-green-500"><h4 class="text-green-400 font-semibold mb-3">Attendance History</h4><canvas id="attendanceChart" width="400" height="150"></canvas></div>
+                                <div class="bg-black p-4 rounded-lg border border-green-500"><h4 class="text-green-400 font-semibold mb-3">Test Score Trends</h4><canvas id="scoresChart" width="400" height="150"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="mt-6 bg-black p-4 rounded-lg border border-green-500"><h4 class="text-green-400 font-semibold mb-3">Counselor Notes</h4><textarea class="w-full bg-gray-800 border border-green-500 rounded p-3 text-white h-24" placeholder="Add counselor notes..."></textarea><button class="mt-2 bg-green-600 hover:bg-green-700 px-4 py-2 rounded text-black font-medium">Save Notes</button></div>
+                    </div>
+                </div>
+
+                <!-- Attendance Page -->
+                <div id="attendancePage" class="hidden space-y-6">
+                    <h2 class="text-2xl font-bold text-green-400 mb-6">Attendance Management</h2>
+                    <div class="bg-gray-900 p-6 rounded-lg neon-border"><h3 class="text-lg font-semibold text-green-400 mb-4">Weekly Attendance Trends</h3><canvas id="weeklyAttendanceChart" width="400" height="200"></canvas></div>
+                    <div class="bg-gray-900 p-6 rounded-lg neon-border"><h3 class="text-lg font-semibold text-green-400 mb-4">Students with Low Attendance (&lt; 70%)</h3>
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between p-3 bg-red-900 bg-opacity-20 rounded-lg border border-red-500"><div class="flex items-center space-x-3"><div class="w-8 h-8 bg-red-600 rounded-full flex items-center justify-center text-white font-semibold">R</div><div><p class="text-white font-medium">Rahul Sharma</p><p class="text-gray-400 text-sm">Class 10A | Attendance: 45%</p></div></div><span class="text-red-400 font-bold">45%</span></div>
+                            <div class="flex items-center justify-between p-3 bg-yellow-900 bg-opacity-20 rounded-lg border border-yellow-500"><div class="flex items-center space-x-3"><div class="w-8 h-8 bg-yellow-600 rounded-full flex items-center justify-center text-black font-semibold">P</div><div><p class="text-white font-medium">Priya Patel</p><p class="text-gray-400 text-sm">Class 10B | Attendance: 68%</p></div></div><span class="text-yellow-400 font-bold">68%</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Assessments Page -->
+                <div id="assessmentsPage" class="hidden space-y-6">
+                    <div class="flex items-center justify-between"><h2 class="text-2xl font-bold text-green-400">Assignments</h2><button class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded text-black font-medium">Add Assignment</button></div>
+                    <div class="bg-gray-900 rounded-lg neon-border overflow-hidden">
+                        <table class="w-full"><thead class="bg-black"><tr><th class="text-left p-4 text-green-400">Assignment</th><th class="text-left p-4 text-green-400">Subject</th><th class="text-left p-4 text-green-400">Due Date</th><th class="text-left p-4 text-green-400">Status</th><th class="text-left p-4 text-green-400">Score</th><th class="text-left p-4 text-green-400">Student</th></tr></thead>
+                            <tbody>
+                                <tr class="border-t border-gray-700 hover:bg-gray-800"><td class="p-4 text-white">Mathematics Quiz 1</td><td class="p-4 text-gray-300">Mathematics</td><td class="p-4 text-gray-300">2024-01-15</td><td class="p-4"><span class="bg-green-900 text-green-400 px-2 py-1 rounded text-sm">Submitted</span></td><td class="p-4 text-green-400">85/100</td><td class="p-4 text-gray-300">Aman Singh</td></tr>
+                                <tr class="border-t border-gray-700 hover:bg-gray-800"><td class="p-4 text-white">Physics Lab Report</td><td class="p-4 text-gray-300">Physics</td><td class="p-4 text-gray-300">2024-01-18</td><td class="p-4"><span class="bg-yellow-900 text-yellow-400 px-2 py-1 rounded text-sm">Pending</span></td><td class="p-4 text-gray-400">-</td><td class="p-4 text-gray-300">Priya Patel</td></tr>
+                                <tr class="border-t border-gray-700 hover:bg-gray-800"><td class="p-4 text-white">English Essay</td><td class="p-4 text-gray-300">English</td><td class="p-4 text-gray-300">2024-01-12</td><td class="p-4"><span class="bg-red-900 text-red-400 px-2 py-1 rounded text-sm">Overdue</span></td><td class="p-4 text-gray-400">-</td><td class="p-4 text-gray-300">Rahul Sharma</td></tr>
+                                <tr class="border-t border-gray-700 hover:bg-gray-800"><td class="p-4 text-white">Chemistry Project</td><td class="p-4 text-gray-300">Chemistry</td><td class="p-4 text-gray-300">2024-01-20</td><td class="p-4"><span class="bg-green-900 text-green-400 px-2 py-1 rounded text-sm">Submitted</span></td><td class="p-4 text-yellow-400">72/100</td><td class="p-4 text-gray-300">Priya Patel</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Fees Page -->
+                <div id="feesPage" class="hidden space-y-6">
+                    <h2 class="text-2xl font-bold text-green-400 mb-6">Fee Payment Status</h2>
+                    <div class="bg-gray-900 rounded-lg neon-border overflow-hidden">
+                        <table class="w-full"><thead class="bg-black"><tr><th class="text-left p-4 text-green-400">Student Name</th><th class="text-left p-4 text-green-400">Class</th><th class="text-left p-4 text-green-400">Fee Amount</th><th class="text-left p-4 text-green-400">Due Date</th><th class="text-left p-4 text-green-400">Status</th><th class="text-left p-4 text-green-400">Actions</th></tr></thead>
+                            <tbody>
+                                <tr class="border-t border-gray-700 hover:bg-gray-800"><td class="p-4"><div class="flex items-center space-x-3"><div class="w-8 h-8 bg-green-600 rounded-full flex items-center justify-center text-black font-semibold">A</div><span class="text-white">Aman Singh</span></div></td><td class="p-4 text-gray-300">11A</td><td class="p-4 text-gray-300">₹15,000</td><td class="p-4 text-gray-300">2024-01-31</td><td class="p-4"><span class="bg-green-900 text-green-400 px-2 py-1 rounded text-sm">Paid</span></td><td class="p-4"><button class="bg-green-600 hover:bg-green-700 px-3 py-1 rounded text-black text-sm">Receipt</button></td></tr>
+                                <tr class="border-t border-gray-700 hover:bg-gray-800"><td class="p-4"><div class="flex items-center space-x-3"><div class="w-8 h-8 bg-yellow-600 rounded-full flex items-center justify-center text-black font-semibold">P</div><span class="text-white">Priya Patel</span></div></td><td class="p-4 text-gray-300">10B</td><td class="p-4 text-gray-300">₹12,000</td><td class="p-4 text-gray-300">2024-01-15</td><td class="p-4"><span class="bg-yellow-900 text-yellow-400 px-2 py-1 rounded text-sm">Pending</span></td><td class="p-4"><button class="bg-yellow-600 hover:bg-yellow-700 px-3 py-1 rounded text-black text-sm">Remind</button></td></tr>
+                                <tr class="border-t border-gray-700 hover:bg-gray-800"><td class="p-4"><div class="flex items-center space-x-3"><div class="w-8 h-8 bg-red-600 rounded-full flex items-center justify-center text-white font-semibold">R</div><span class="text-white">Rahul Sharma</span></div></td><td class="p-4 text-gray-300">10A</td><td class="p-4 text-gray-300">₹12,000</td><td class="p-4 text-gray-300">2023-12-31</td><td class="p-4"><span class="bg-red-900 text-red-400 px-2 py-1 rounded text-sm">Overdue</span></td><td class="p-4"><button class="bg-red-600 hover:bg-red-700 px-3 py-1 rounded text-white text-sm">Contact</button></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Notifications Page -->
+                <div id="notificationsPage" class="hidden space-y-6">
+                    <h2 class="text-2xl font-bold text-green-400 mb-6">Notifications</h2>
+                    <div class="space-y-4">
+                        <div class="bg-red-900 bg-opacity-20 p-4 rounded-lg border border-red-500"><div class="flex items-start space-x-3"><span class="text-red-400 text-xl">🚨</span><div class="flex-1"><h4 class="text-red-400 font-semibold">High Risk Alert</h4><p class="text-white">Rahul Sharma has been marked as high risk due to low attendance (45%) and poor test performance (32% average).</p><p class="text-gray-400 text-sm mt-1">2 hours ago</p></div><button class="bg-red-600 hover:bg-red-700 px-3 py-1 rounded text-white text-sm">Action</button></div></div>
+                        <div class="bg-yellow-900 bg-opacity-20 p-4 rounded-lg border border-yellow-500"><div class="flex items-start space-x-3"><span class="text-yellow-400 text-xl">⚠️</span><div class="flex-1"><h4 class="text-yellow-400 font-semibold">Fee Payment Overdue</h4><p class="text-white">Priya Patel's fee payment of ₹12,000 is overdue. Last reminder sent 3 days ago.</p><p class="text-gray-400 text-sm mt-1">5 hours ago</p></div><button class="bg-yellow-600 hover:bg-yellow-700 px-3 py-1 rounded text-black text-sm">Remind</button></div></div>
+                        <div class="bg-blue-900 bg-opacity-20 p-4 rounded-lg border border-blue-500"><div class="flex items-start space-x-3"><span class="text-blue-400 text-xl">📝</span><div class="flex-1"><h4 class="text-blue-400 font-semibold">Assignment Overdue</h4><p class="text-white">Rahul Sharma has not submitted the English Essay assignment which was due on 2024-01-12.</p><p class="text-gray-400 text-sm mt-1">1 day ago</p></div><button class="bg-blue-600 hover:bg-blue-700 px-3 py-1 rounded text-white text-sm">Contact</button></div></div>
+                        <div class="bg-green-900 bg-opacity-20 p-4 rounded-lg border border-green-500"><div class="flex items-start space-x-3"><span class="text-green-400 text-xl">✅</span><div class="flex-1"><h4 class="text-green-400 font-semibold">Improvement Noted</h4><p class="text-white">Aman Singh's attendance has improved to 89% this month. Great progress!</p><p class="text-gray-400 text-sm mt-1">2 days ago</p></div><button class="bg-green-600 hover:bg-green-700 px-3 py-1 rounded text-black text-sm">Acknowledge</button></div></div>
+                    </div>
+                </div>
+
+                <!-- Reports Page -->
+                <div id="reportsPage" class="hidden space-y-6">
+                    <div class="flex items-center justify-between"><h2 class="text-2xl font-bold text-green-400">Reports & Analytics</h2><button class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded text-black font-medium">Download Report</button></div>
+                    <div class="bg-gray-900 rounded-lg neon-border overflow-hidden">
+                        <table class="w-full"><thead class="bg-black"><tr><th class="text-left p-4 text-green-400">Student Name</th><th class="text-left p-4 text-green-400">Class</th><th class="text-left p-4 text-green-400">Attendance %</th><th class="text-left p-4 text-green-400">Avg Score</th><th class="text-left p-4 text-green-400">Risk Level</th><th class="text-left p-4 text-green-400">Trend</th></tr></thead>
+                            <tbody>
+                                <tr class="border-t border-gray-700 hover:bg-gray-800"><td class="p-4"><div class="flex items-center space-x-3"><div class="w-8 h-8 bg-green-600 rounded-full flex items-center justify-center text-black font-semibold">A</div><span class="text-white">Aman Singh</span></div></td><td class="p-4 text-gray-300">11A</td><td class="p-4 text-green-400">89%</td><td class="p-4 text-green-400">85%</td><td class="p-4"><span class="bg-risk-low risk-low px-2 py-1 rounded text-sm">Low Risk</span></td><td class="p-4 text-green-400">📈 Improving</td></tr>
+                                <tr class="border-t border-gray-700 hover:bg-gray-800"><td class="p-4"><div class="flex items-center space-x-3"><div class="w-8 h-8 bg-yellow-600 rounded-full flex items-center justify-center text-black font-semibold">P</div><span class="text-white">Priya Patel</span></div></td><td class="p-4 text-gray-300">10B</td><td class="p-4 text-yellow-400">68%</td><td class="p-4 text-yellow-400">72%</td><td class="p-4"><span class="bg-risk-moderate risk-moderate px-2 py-1 rounded text-sm">Moderate</span></td><td class="p-4 text-yellow-400">📊 Stable</td></tr>
+                                <tr class="border-t border-gray-700 hover:bg-gray-800"><td class="p-4"><div class="flex items-center space-x-3"><div class="w-8 h-8 bg-red-600 rounded-full flex items-center justify-center text-white font-semibold">R</div><span class="text-white">Rahul Sharma</span></div></td><td class="p-4 text-gray-300">10A</td><td class="p-4 text-red-400">45%</td><td class="p-4 text-red-400">32%</td><td class="p-4"><span class="bg-risk-high risk-high px-2 py-1 rounded text-sm">High Risk</span></td><td class="p-4 text-red-400">📉 Declining</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Settings Page -->
+                <div id="settingsPage" class="hidden space-y-6">
+                    <h2 class="text-2xl font-bold text-green-400 mb-6">System Settings</h2>
+                    <div class="bg-gray-900 p-6 rounded-lg neon-border"><h3 class="text-lg font-semibold text-green-400 mb-4">Risk Assessment Thresholds</h3>
+                        <form class="space-y-6">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div><label class="block text-sm font-medium text-gray-300 mb-2">Low Attendance Threshold (%)</label><input type="number" value="70" class="w-full bg-black border border-green-500 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-green-400 glow-green"><p class="text-gray-400 text-xs mt-1">Students below this percentage will be flagged</p></div>
+                                <div><label class="block text-sm font-medium text-gray-300 mb-2">Low Score Threshold (%)</label><input type="number" value="60" class="w-full bg-black border border-green-500 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-green-400 glow-green"><p class="text-gray-400 text-xs mt-1">Students below this score will be flagged</p></div>
+                                <div><label class="block text-sm font-medium text-gray-300 mb-2">High Risk Threshold</label><select class="w-full bg-black border border-green-500 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-green-400 glow-green"><option>Both attendance and score below threshold</option><option>Either attendance or score below threshold</option><option>Custom criteria</option></select></div>
+                                <div><label class="block text-sm font-medium text-gray-300 mb-2">Alert Frequency</label><select class="w-full bg-black border border-green-500 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-green-400 glow-green"><option>Daily</option><option>Weekly</option><option>Monthly</option></select></div>
+                            </div>
+                            <div class="flex space-x-4"><button type="submit" class="bg-green-600 hover:bg-green-700 px-6 py-3 rounded text-black font-medium">Save Settings</button><button type="button" class="bg-gray-600 hover:bg-gray-700 px-6 py-3 rounded text-white font-medium">Reset to Default</button></div>
+                        </form>
+                    </div>
+                    
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chatbot Page (AIDROP) -->
+    <div id="chatbotPage" class="hidden space-y-4 p-6">
+        <h2 class="text-2xl font-bold text-green-400">AIDROP – Counseling Assistant</h2>
+        <p class="text-xs text-gray-400">Locally hosted via FastAPI • Modes: Private (empathetic) / Public (analytical)</p>
+
+        <div class="bg-gray-900 p-4 rounded-lg neon-border">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                <div class="inline-flex rounded-lg overflow-hidden border border-green-500">
+                    <button id="aidropPrivateBtn" class="px-3 py-2 bg-green-600 text-black font-medium" onclick="setAidropModeUI('private')">Private</button>
+                    <button id="aidropPublicBtn" class="px-3 py-2 bg-black text-green-400" onclick="setAidropModeUI('public')">Public</button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label class="text-xs text-gray-400">FastAPI URL</label>
+                    <input id="aidropBaseUrl" type="text" placeholder="http://localhost:8000" class="bg-black border border-green-500 rounded px-2 py-1 text-white w-56">
+                    <button class="bg-green-600 hover:bg-green-700 px-3 py-1 rounded text-black text-sm" onclick="saveAidropBaseUrl()">Save</button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button class="bg-blue-600 hover:bg-blue-700 px-3 py-1 rounded text-white text-sm" onclick="predictAidrop()">Predict Risk</button>
+                    <button class="bg-purple-600 hover:bg-purple-700 px-3 py-1 rounded text-white text-sm" onclick="assignmentAidrop()">Log Assignment</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-gray-900 rounded-lg neon-border h-96 flex flex-col">
+            <div id="aidropMessages" class="flex-1 p-4 overflow-y-auto space-y-3"></div>
+            <div class="border-t border-green-500 p-4">
+                <div class="flex gap-2">
+                    <input type="text" id="aidropInput" placeholder="Type your message..." class="flex-1 bg-black border border-green-500 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-green-400">
+                    <button onclick="sendAidropMessage()" class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded text-black font-medium">Send</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const loginForm = document.getElementById('loginForm');
+        loginForm.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value.trim();
+            try {
+                const res = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+                if (res.ok) {
+                    const _data = await res.json();
+                    document.getElementById('loginPage').classList.add('hidden');
+                    document.getElementById('dashboard').classList.remove('hidden');
+                    initializeCharts();
+                    setTimeout(() => { const w = document.getElementById('weeklyAttendanceChart'); if (w) initializeAttendanceChart(); }, 500);
+                } else {
+                    const err = await res.json().catch(() => ({ error: 'Login failed' }));
+                    if (err.error && err.error.includes('Supabase is not configured')) {
+                        // Demo mode fallback: allow access for UI preview
+                        document.getElementById('loginPage').classList.add('hidden');
+                        document.getElementById('dashboard').classList.remove('hidden');
+                        initializeCharts();
+                        setTimeout(() => { const w = document.getElementById('weeklyAttendanceChart'); if (w) initializeAttendanceChart(); }, 500);
+                    } else {
+                        alert(err.error || 'Login failed');
+                    }
+                }
+            } catch (_e) {
+                alert('API unreachable. You can still explore the UI in demo mode.');
+                document.getElementById('loginPage').classList.add('hidden');
+                document.getElementById('dashboard').classList.remove('hidden');
+                initializeCharts();
+                setTimeout(() => { const w = document.getElementById('weeklyAttendanceChart'); if (w) initializeAttendanceChart(); }, 500);
+            }
+        });
+
+        function showPage(pageName, event) {
+            const pages = ['overview','students','attendance','assessments','fees','notifications','reports','settings','chatbot'];
+            pages.forEach(page => { const el = document.getElementById(page + 'Page'); if (el) el.classList.add('hidden'); });
+            const show = document.getElementById(pageName + 'Page'); if (show) show.classList.remove('hidden');
+            document.querySelectorAll('.sidebar-item').forEach(item => item.classList.remove('active'));
+            if (event && event.currentTarget) { event.currentTarget.classList.add('active'); }
+            const titles = { overview:'Overview Dashboard', students:'Students Management', attendance:'Attendance Management', assessments:'Assignments', fees:'Fee Payment Status', notifications:'Notifications', reports:'Reports & Analytics', settings:'System Settings', chatbot:'Counseling Assistant' };
+            document.getElementById('pageTitle').textContent = titles[pageName] || 'Dashboard';
+            if (pageName === 'attendance') {
+                setTimeout(() => { const w = document.getElementById('weeklyAttendanceChart'); if (w) initializeAttendanceChart(); }, 200);
+            }
+        }
+
+        function showStudentProfile(studentName) {
+            document.getElementById('studentProfileModal').classList.remove('hidden');
+            document.getElementById('profileName').textContent = studentName;
+            if (studentName === 'Rahul Sharma') {
+                document.getElementById('profileRisk').textContent = 'High Risk';
+                document.getElementById('profileRisk').className = 'bg-risk-high risk-high px-2 py-1 rounded text-sm';
+                document.getElementById('profileAttendance').textContent = '45%';
+                document.getElementById('profileAttendance').className = 'text-red-400';
+                document.getElementById('profileTestAvg').textContent = '32%';
+                document.getElementById('profileTestAvg').className = 'text-red-400';
+                document.getElementById('profileFeeStatus').textContent = 'Overdue';
+                document.getElementById('profileFeeStatus').className = 'text-red-400';
+            } else if (studentName === 'Priya Patel') {
+                document.getElementById('profileRisk').textContent = 'Moderate Risk';
+                document.getElementById('profileRisk').className = 'bg-risk-moderate risk-moderate px-2 py-1 rounded text-sm';
+                document.getElementById('profileAttendance').textContent = '68%';
+                document.getElementById('profileAttendance').className = 'text-yellow-400';
+                document.getElementById('profileTestAvg').textContent = '72%';
+                document.getElementById('profileTestAvg').className = 'text-yellow-400';
+                document.getElementById('profileFeeStatus').textContent = 'Pending';
+                document.getElementById('profileFeeStatus').className = 'text-yellow-400';
+            } else {
+                document.getElementById('profileRisk').textContent = 'Low Risk';
+                document.getElementById('profileRisk').className = 'bg-risk-low risk-low px-2 py-1 rounded text-sm';
+                document.getElementById('profileAttendance').textContent = '89%';
+                document.getElementById('profileAttendance').className = 'text-green-400';
+                document.getElementById('profileTestAvg').textContent = '85%';
+                document.getElementById('profileTestAvg').className = 'text-green-400';
+                document.getElementById('profileFeeStatus').textContent = 'Paid';
+                document.getElementById('profileFeeStatus').className = 'text-green-400';
+            }
+            initializeProfileCharts();
+        }
+        function closeStudentProfile() { document.getElementById('studentProfileModal').classList.add('hidden'); }
+
+        function initializeCharts() {
+            const riskCanvas = document.getElementById('riskChart'); if (!riskCanvas) return;
+            const riskCtx = riskCanvas.getContext('2d');
+            new Chart(riskCtx, { type: 'doughnut', data: { labels: ['Low Risk','Moderate Risk','High Risk'], datasets: [{ data: [1058, 100, 89], backgroundColor: ['#22c55e','#eab308','#ef4444'], borderColor: ['#22c55e','#eab308','#ef4444'], borderWidth: 2 }] }, options: { responsive: true, plugins: { legend: { labels: { color: '#ffffff' } } } } });
+            const trendCanvas = document.getElementById('trendChart'); if (!trendCanvas) return;
+            const trendCtx = trendCanvas.getContext('2d');
+            new Chart(trendCtx, { type: 'line', data: { labels: ['Jan','Feb','Mar','Apr','May','Jun'], datasets: [{ label: 'At-Risk Students', data: [120,105,98,89,85,89], borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.1)', tension: 0.4 }, { label: 'Recovered Students', data: [45,67,89,123,145,156], borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.1)', tension: 0.4 }] }, options: { responsive: true, scales: { y: { ticks: { color: '#ffffff' }, grid: { color: 'rgba(255,255,255,0.1)' } }, x: { ticks: { color: '#ffffff' }, grid: { color: 'rgba(255,255,255,0.1)' } } }, plugins: { legend: { labels: { color: '#ffffff' } } } } });
+        }
+
+        function initializeProfileCharts() {
+            const attendanceCtx = document.getElementById('attendanceChart').getContext('2d');
+            new Chart(attendanceCtx, { type: 'line', data: { labels: ['Week 1','Week 2','Week 3','Week 4','Week 5','Week 6'], datasets: [{ label: 'Attendance %', data: [80,70,60,50,45,45], borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.1)', tension: 0.4 }] }, options: { responsive: true, scales: { y: { ticks: { color: '#ffffff' }, grid: { color: 'rgba(255,255,255,0.1)' } }, x: { ticks: { color: '#ffffff' }, grid: { color: 'rgba(255,255,255,0.1)' } } }, plugins: { legend: { labels: { color: '#ffffff' } } } });
+            const scoresCtx = document.getElementById('scoresChart').getContext('2d');
+            new Chart(scoresCtx, { type: 'bar', data: { labels: ['Test 1','Test 2','Test 3','Test 4','Test 5'], datasets: [{ label: 'Score %', data: [65,45,38,32,30], backgroundColor: 'rgba(239,68,68,0.7)', borderColor: '#ef4444', borderWidth: 1 }] }, options: { responsive: true, scales: { y: { ticks: { color: '#ffffff' }, grid: { color: 'rgba(255,255,255,0.1)' } }, x: { ticks: { color: '#ffffff' }, grid: { color: 'rgba(255,255,255,0.1)' } } }, plugins: { legend: { labels: { color: '#ffffff' } } } });
+        }
+
+        function initializeAttendanceChart() {
+            const attendanceCtx = document.getElementById('weeklyAttendanceChart').getContext('2d');
+            new Chart(attendanceCtx, { type: 'line', data: { labels: ['Week 1','Week 2','Week 3','Week 4','Week 5','Week 6'], datasets: [{ label: 'Rahul Sharma', data: [80,70,60,50,45,45], borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.1)', tension: 0.4 }, { label: 'Priya Patel', data: [85,78,72,68,68,68], borderColor: '#eab308', backgroundColor: 'rgba(234,179,8,0.1)', tension: 0.4 }, { label: 'Aman Singh', data: [95,92,90,89,89,89], borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.1)', tension: 0.4 }] }, options: { responsive: true, scales: { y: { ticks: { color: '#ffffff' }, grid: { color: 'rgba(255,255,255,0.1)' } }, x: { ticks: { color: '#ffffff' }, grid: { color: 'rgba(255,255,255,0.1)' } } }, plugins: { legend: { labels: { color: '#ffffff' } } } });
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const message = input.value.trim();
+            if (message) {
+                const chatMessages = document.getElementById('chatMessages');
+                const userMessage = document.createElement('div');
+                userMessage.className = 'flex justify-end';
+                userMessage.innerHTML = `<div class="bg-green-800 text-green-100 p-3 rounded-lg max-w-xs"><p class="text-sm">${message}</p></div>`;
+                chatMessages.appendChild(userMessage);
+                setTimeout(() => {
+                    const botMessage = document.createElement('div');
+                    botMessage.className = 'flex justify-start';
+                    const responses = [
+                        'I understand your concern. Let me analyze the student data for you.',
+                        'Based on the patterns, I recommend scheduling a parent meeting.',
+                        'This student would benefit from additional academic support.',
+                        'I suggest implementing a personalized intervention plan.'
+                    ];
+                    const randomResponse = responses[Math.floor(Math.random() * responses.length)];
+                    botMessage.innerHTML = `<div class=\"bg-green-600 text-black p-3 rounded-lg max-w-xs\"><p class=\"text-sm\">${randomResponse}</p></div>`;
+                    chatMessages.appendChild(botMessage);
+                    chatMessages.scrollTop = chatMessages.scrollHeight;
+                }, 1000);
+                input.value = '';
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+        }
+
+        document.getElementById('chatInput').addEventListener('keypress', function(e) { if (e.key === 'Enter') { sendMessage(); } });
+        setTimeout(() => { const w = document.getElementById('weeklyAttendanceChart'); if (w) initializeAttendanceChart(); }, 1000);
+        document.getElementById('studentProfileModal').addEventListener('click', function(e) { if (e.target === this) { closeStudentProfile(); } });
+
+        // ===================== AIDROP Chatbot (FastAPI) =====================
+        function getAidropBaseUrl() {
+            return sessionStorage.getItem('aidrop_base_url') || 'http://localhost:8000';
+        }
+        function saveAidropBaseUrl() {
+            const val = document.getElementById('aidropBaseUrl').value.trim();
+            if (val) sessionStorage.setItem('aidrop_base_url', val);
+        }
+        function getAidropMode() {
+            return sessionStorage.getItem('aidrop_mode') || 'private';
+        }
+        function setAidropModeUI(mode) {
+            sessionStorage.setItem('aidrop_mode', mode);
+            const priv = document.getElementById('aidropPrivateBtn');
+            const pub = document.getElementById('aidropPublicBtn');
+            if (priv && pub) {
+                if (mode === 'private') {
+                    priv.className = 'px-3 py-2 bg-green-600 text-black font-medium';
+                    pub.className = 'px-3 py-2 bg-black text-green-400';
+                } else {
+                    priv.className = 'px-3 py-2 bg-black text-green-400';
+                    pub.className = 'px-3 py-2 bg-green-600 text-black font-medium';
+                }
+            }
+        }
+        function appendAidropMessage(side, text) {
+            const wrap = document.getElementById('aidropMessages');
+            if (!wrap) return;
+            const row = document.createElement('div');
+            row.className = side === 'user' ? 'flex justify-end' : 'flex justify-start';
+            const bubble = document.createElement('div');
+            bubble.className = side === 'user' ? 'bg-green-800 text-green-100 p-3 rounded-lg max-w-xs' : 'bg-green-600 text-black p-3 rounded-lg max-w-xs';
+            bubble.innerHTML = `<p class="text-sm">${text}</p>`;
+            row.appendChild(bubble);
+            wrap.appendChild(row);
+            wrap.scrollTop = wrap.scrollHeight;
+        }
+        async function sendAidropMessage() {
+            const input = document.getElementById('aidropInput');
+            const message = input ? input.value.trim() : '';
+            if (!message) return;
+            appendAidropMessage('user', message);
+            input.value = '';
+            const mode = getAidropMode();
+            const base = getAidropBaseUrl();
+            const endpoint = mode === 'private' ? '/private' : '/public';
+            try {
+                const res = await fetch(base + endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message }) });
+                if (!res.ok) throw new Error('Request failed');
+                const data = await res.json();
+                const reply = data.reply || data.response || data.message || 'Please provide the relevant student details so AIDROP can process your request.';
+                appendAidropMessage('bot', reply);
+            } catch (_e) {
+                appendAidropMessage('bot', 'Unable to reach backend. Check FastAPI URL and try again.');
+            }
+        }
+        async function predictAidrop() {
+            const base = getAidropBaseUrl();
+            try {
+                const res = await fetch(base + '/predict', { method: 'GET' });
+                if (!res.ok) throw new Error('Predict failed');
+                const data = await res.json();
+                const summary = data.summary || data.result || JSON.stringify(data);
+                appendAidropMessage('bot', summary);
+            } catch (_e) {
+                appendAidropMessage('bot', 'Please provide the relevant student details so AIDROP can process your request.');
+            }
+        }
+        async function assignmentAidrop() {
+            const base = getAidropBaseUrl();
+            try {
+                const res = await fetch(base + '/assignment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'log' }) });
+                if (!res.ok) throw new Error('Assignment failed');
+                const data = await res.json();
+                appendAidropMessage('bot', data.message || 'Assignment status recorded.');
+            } catch (_e) {
+                appendAidropMessage('bot', 'Please provide the relevant student details so AIDROP can process your request.');
+            }
+        }
+        window.addEventListener('DOMContentLoaded', function() {
+            const base = getAidropBaseUrl();
+            const mode = getAidropMode();
+            const baseInput = document.getElementById('aidropBaseUrl');
+            if (baseInput) baseInput.value = base;
+            setAidropModeUI(mode);
+            const msgs = document.getElementById('aidropMessages');
+            if (msgs && msgs.children.length === 0) {
+                appendAidropMessage('bot', "Hi! I'm AIDROP. Choose a mode and ask anything.");
+            }
+        });
+    </script>
+</body>
+</html>
+
+
